@@ -18,15 +18,15 @@ copyFileSync(source, target);
 
 // Local sanity check: the gate refuses pictures over 1 MiB or over 1024x1024.
 // Report any breach on stderr; the copy above still happens either way.
-const problems = checkPicture(source);
+const { issues: problems, width, height } = checkPicture(source);
 for (const p of problems) console.error(p);
 if (problems.length === 0) {
   const bytes = statSync(target).size;
-  console.error(`main.ts: wrote ${target} (${bytes.toLocaleString('en-US')} bytes, 1024x1024)`);
+  console.error(`main.ts: wrote ${target} (${bytes.toLocaleString('en-US')} bytes, ${width}x${height})`);
 }
 
 /** Gate limits for the picture: size in bytes and pixel dimensions from the PNG header. */
-function checkPicture(file: string): string[] {
+function checkPicture(file: string): { issues: string[]; width: number | null; height: number | null } {
   const data = readFileSync(file);
   const issues: string[] = [];
   if (data.length > 1048576) {
@@ -36,12 +36,12 @@ function checkPicture(file: string): string[] {
   const isPng = pngMagic.every((byte, i) => data[i] === byte);
   if (!isPng) {
     issues.push('picture: entry.png is not a PNG (checked by its first bytes)');
-    return issues;
+    return { issues, width: null, height: null };
   }
   const width = data.readUInt32BE(16);
   const height = data.readUInt32BE(20);
   if (width > 1024 || height > 1024) {
     issues.push(`picture cap: entry.png is ${width}x${height} pixels (max 1024x1024)`);
   }
-  return issues;
+  return { issues, width, height };
 }
